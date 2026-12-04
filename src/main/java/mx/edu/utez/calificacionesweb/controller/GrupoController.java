@@ -10,6 +10,8 @@ import mx.edu.utez.calificacionesweb.repository.grupo.GrupoRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import mx.edu.utez.calificacionesweb.service.GrupoService;
+import java.util.Map;
 
 import java.util.List;
 
@@ -21,13 +23,16 @@ public class GrupoController {
     private final GrupoRepository grupoRepository;
     private final GeneracionRepository generacionRepository;
     private final AlumnoRepository alumnoRepository;
+    private final GrupoService grupoService;
 
     public GrupoController(GrupoRepository grupoRepository,
                            GeneracionRepository generacionRepository,
-                           AlumnoRepository alumnoRepository) {
+                           AlumnoRepository alumnoRepository,
+                           GrupoService grupoService) {
         this.grupoRepository = grupoRepository;
         this.generacionRepository = generacionRepository;
         this.alumnoRepository = alumnoRepository;
+        this.grupoService = grupoService;
     }
 
     @PostMapping
@@ -81,5 +86,20 @@ public class GrupoController {
         Grupo grupo = grupoRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("El grupo no existe"));
         return ResponseEntity.ok(alumnoRepository.findByGrupo(grupo));
+    }
+
+    @GetMapping("/profesor/{profesorId}")
+    public ResponseEntity<List<Grupo>> porProfesor(@PathVariable Long profesorId) {
+        return ResponseEntity.ok(grupoService.listarPorProfesor(profesorId));
+    }
+
+    @GetMapping("/{id}/avance")
+    public ResponseEntity<Map<String, Object>> avance(@PathVariable Long id) {
+        return ResponseEntity.ok(grupoService.avance(id));
+    }
+
+    @PatchMapping("/{id}/avanzar")
+    public ResponseEntity<Grupo> avanzar(@PathVariable Long id) {
+        return ResponseEntity.ok(grupoService.avanzar(id));
     }
 }
