@@ -1,10 +1,9 @@
 package mx.edu.utez.calificacionesweb.controller;
 
-import jakarta.persistence.EntityNotFoundException;
-import mx.edu.utez.calificacionesweb.model.profesor.Profesor;
-import mx.edu.utez.calificacionesweb.model.usuario.Usuario;
-import mx.edu.utez.calificacionesweb.repository.profesor.ProfesorRepository;
-import mx.edu.utez.calificacionesweb.repository.usuario.UsuarioRepository;
+import jakarta.validation.Valid;
+import mx.edu.utez.calificacionesweb.dto.profesor.ProfesorRequestDTO;
+import mx.edu.utez.calificacionesweb.dto.profesor.ProfesorResponseDTO;
+import mx.edu.utez.calificacionesweb.service.ProfesorService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -16,75 +15,41 @@ import java.util.List;
 @CrossOrigin(origins = "*")
 public class ProfesorController {
 
-    private final ProfesorRepository profesorRepository;
-    private final UsuarioRepository usuarioRepository;
+    private final ProfesorService profesorService;
 
-    public ProfesorController(ProfesorRepository profesorRepository, UsuarioRepository usuarioRepository) {
-        this.profesorRepository = profesorRepository;
-        this.usuarioRepository = usuarioRepository;
+    public ProfesorController(ProfesorService profesorService) {
+        this.profesorService = profesorService;
     }
 
     @PostMapping
-    public ResponseEntity<Profesor> crear(@RequestBody Profesor profesor) {
-        if (profesor.getUsuario() == null || profesor.getUsuario().getId_usuario() == null) {
-            throw new IllegalStateException("El usuario es obligatorio");
-        }
-
-        Usuario usuario = usuarioRepository.findById(profesor.getUsuario().getId_usuario())
-                .orElseThrow(() -> new EntityNotFoundException("El usuario no existe"));
-        profesor.setUsuario(usuario);
-
-        Profesor creado = profesorRepository.save(profesor);
-        return ResponseEntity.status(HttpStatus.CREATED).body(creado);
+    public ResponseEntity<ProfesorResponseDTO> crear(@Valid @RequestBody ProfesorRequestDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(profesorService.crear(dto));
     }
 
     @GetMapping
-    public ResponseEntity<List<Profesor>> listar() {
-        return ResponseEntity.ok(profesorRepository.findAll());
+    public ResponseEntity<List<ProfesorResponseDTO>> listar() {
+        return ResponseEntity.ok(profesorService.listar());
     }
 
     @GetMapping("/activos")
-    public ResponseEntity<List<Profesor>> activos() {
-        List<Profesor> activos = profesorRepository.findAll().stream()
-                .filter(p -> p.getUsuario() != null && p.getUsuario().isActivo())
-                .toList();
-        return ResponseEntity.ok(activos);
+    public ResponseEntity<List<ProfesorResponseDTO>> activos() {
+        return ResponseEntity.ok(profesorService.listarActivos());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Profesor> obtenerPorId(@PathVariable Long id) {
-        Profesor profesor = profesorRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("El profesor no existe"));
-        return ResponseEntity.ok(profesor);
+    public ResponseEntity<ProfesorResponseDTO> obtenerPorId(@PathVariable Long id) {
+        return ResponseEntity.ok(profesorService.obtenerPorId(id));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Profesor> actualizar(@PathVariable Long id, @RequestBody Profesor profesor) {
-        Profesor existente = profesorRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("El profesor no existe"));
-
-        existente.setNum_empleado(profesor.getNum_empleado());
-        existente.setEspecialidad(profesor.getEspecialidad());
-
-        if (profesor.getUsuario() != null && profesor.getUsuario().getId_usuario() != null) {
-            Usuario usuario = usuarioRepository.findById(profesor.getUsuario().getId_usuario())
-                    .orElseThrow(() -> new EntityNotFoundException("El usuario no existe"));
-            existente.setUsuario(usuario);
-        }
-
-        return ResponseEntity.ok(profesorRepository.save(existente));
+    public ResponseEntity<ProfesorResponseDTO> actualizar(
+            @PathVariable Long id,
+            @Valid @RequestBody ProfesorRequestDTO dto) {
+        return ResponseEntity.ok(profesorService.actualizar(id, dto));
     }
 
     @PatchMapping("/{id}/baja")
-    public ResponseEntity<Profesor> darDeBaja(@PathVariable Long id) {
-        Profesor profesor = profesorRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("El profesor no existe"));
-
-        if (profesor.getUsuario() != null) {
-            profesor.getUsuario().setActivo(false);
-            usuarioRepository.save(profesor.getUsuario());
-        }
-
-        return ResponseEntity.ok(profesorRepository.save(profesor));
+    public ResponseEntity<ProfesorResponseDTO> darDeBaja(@PathVariable Long id) {
+        return ResponseEntity.ok(profesorService.darDeBaja(id));
     }
 }

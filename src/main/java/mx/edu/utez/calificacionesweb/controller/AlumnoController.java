@@ -1,108 +1,61 @@
 package mx.edu.utez.calificacionesweb.controller;
 
-import jakarta.persistence.EntityNotFoundException;
-import mx.edu.utez.calificacionesweb.model.alumno.Alumno;
-import mx.edu.utez.calificacionesweb.model.calificacion.Calificacion;
-import mx.edu.utez.calificacionesweb.model.grupo.Grupo;
-import mx.edu.utez.calificacionesweb.model.usuario.Usuario;
-import mx.edu.utez.calificacionesweb.repository.alumno.AlumnoRepository;
-import mx.edu.utez.calificacionesweb.repository.calificacion.CalificacionRepository;
-import mx.edu.utez.calificacionesweb.repository.grupo.GrupoRepository;
-import mx.edu.utez.calificacionesweb.repository.usuario.UsuarioRepository;
+import jakarta.validation.Valid;
+import mx.edu.utez.calificacionesweb.dto.alumno.AlumnoRequestDTO;
+import mx.edu.utez.calificacionesweb.dto.alumno.AlumnoResponseDTO;
+import mx.edu.utez.calificacionesweb.dto.alumno.PromedioAlumnoDTO;
+import mx.edu.utez.calificacionesweb.service.AlumnoService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/alumnos")
 @CrossOrigin(origins = "*")
 public class AlumnoController {
 
-    private final AlumnoRepository alumnoRepository;
-    private final UsuarioRepository usuarioRepository;
-    private final GrupoRepository grupoRepository;
-    private final CalificacionRepository calificacionRepository;
+    private final AlumnoService alumnoService;
 
-    public AlumnoController(
-            AlumnoRepository alumnoRepository,
-            UsuarioRepository usuarioRepository,
-            GrupoRepository grupoRepository,
-            CalificacionRepository calificacionRepository) {
-        this.alumnoRepository = alumnoRepository;
-        this.usuarioRepository = usuarioRepository;
-        this.grupoRepository = grupoRepository;
-        this.calificacionRepository = calificacionRepository;
+    public AlumnoController(AlumnoService alumnoService) {
+        this.alumnoService = alumnoService;
     }
 
     @PostMapping
-    public ResponseEntity<Alumno> crear(@RequestBody Alumno alumno) {
-        if (alumno.getUsuario() != null && alumno.getUsuario().getId_usuario() != null) {
-            Usuario usuario = usuarioRepository.findById(alumno.getUsuario().getId_usuario())
-                    .orElseThrow(() -> new EntityNotFoundException("El usuario no existe"));
-            alumno.setUsuario(usuario);
-        }
-
-        if (alumno.getGrupo() != null && alumno.getGrupo().getId_grupo() != null) {
-            Grupo grupo = grupoRepository.findById(alumno.getGrupo().getId_grupo())
-                    .orElseThrow(() -> new EntityNotFoundException("El grupo no existe"));
-            alumno.setGrupo(grupo);
-        }
-
-        if (alumno.getEstado() == null || alumno.getEstado().isBlank()) {
-            alumno.setEstado("ACTIVO");
-        }
-
-        Alumno creado = alumnoRepository.save(alumno);
-        return ResponseEntity.status(HttpStatus.CREATED).body(creado);
+    public ResponseEntity<AlumnoResponseDTO> crear(@Valid @RequestBody AlumnoRequestDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(alumnoService.crear(dto));
     }
 
     @GetMapping
-    public ResponseEntity<List<Alumno>> listar() {
-        return ResponseEntity.ok(alumnoRepository.findAll());
+    public ResponseEntity<List<AlumnoResponseDTO>> listar() {
+        return ResponseEntity.ok(alumnoService.listar());
     }
 
     @GetMapping("/activos")
-    public ResponseEntity<List<Alumno>> activos() {
-        List<Alumno> activos = alumnoRepository.findAll().stream()
-                .filter(a -> "ACTIVO".equalsIgnoreCase(a.getEstado()))
-                .toList();
-        return ResponseEntity.ok(activos);
+    public ResponseEntity<List<AlumnoResponseDTO>> activos() {
+        return ResponseEntity.ok(alumnoService.listarActivos());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Alumno> obtenerPorId(@PathVariable Long id) {
-        Alumno alumno = alumnoRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("El alumno no existe"));
-        return ResponseEntity.ok(alumno);
+    public ResponseEntity<AlumnoResponseDTO> obtenerPorId(@PathVariable Long id) {
+        return ResponseEntity.ok(alumnoService.obtenerPorId(id));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<AlumnoResponseDTO> actualizar(
+            @PathVariable Long id,
+            @Valid @RequestBody AlumnoRequestDTO dto) {
+        return ResponseEntity.ok(alumnoService.actualizar(id, dto));
     }
 
     @GetMapping("/{id}/promedio")
-    public ResponseEntity<Map<String, Object>> promedio(@PathVariable Long id) {
-        if (!alumnoRepository.existsById(id)) {
-            throw new EntityNotFoundException("El alumno no existe");
-        }
-
-        List<Calificacion> calificaciones = calificacionRepository.findByAlumnoId(id);
-        double promedio = calificaciones.stream()
-                .mapToDouble(Calificacion::getCalificacion)
-                .average()
-                .orElse(0.0);
-
-        return ResponseEntity.ok(Map.of(
-                "alumnoId", id,
-                "promedio", promedio,
-                "totalCalificaciones", calificaciones.size()
-        ));
+    public ResponseEntity<PromedioAlumnoDTO> promedio(@PathVariable Long id) {
+        return ResponseEntity.ok(alumnoService.calcularPromedio(id));
     }
 
     @PatchMapping("/{id}/baja")
-    public ResponseEntity<Alumno> darDeBaja(@PathVariable Long id) {
-        Alumno alumno = alumnoRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("El alumno no existe"));
-        alumno.setEstado("BAJA");
-        return ResponseEntity.ok(alumnoRepository.save(alumno));
+    public ResponseEntity<AlumnoResponseDTO> darDeBaja(@PathVariable Long id) {
+        return ResponseEntity.ok(alumnoService.darDeBaja(id));
     }
 }

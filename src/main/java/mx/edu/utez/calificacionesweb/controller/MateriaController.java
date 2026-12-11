@@ -1,12 +1,9 @@
 package mx.edu.utez.calificacionesweb.controller;
 
-import jakarta.persistence.EntityNotFoundException;
-import mx.edu.utez.calificacionesweb.model.carrera.Carrera;
-import mx.edu.utez.calificacionesweb.model.materia.Materia;
-import mx.edu.utez.calificacionesweb.model.profesor.Profesor;
-import mx.edu.utez.calificacionesweb.repository.carrera.CarreraRepository;
-import mx.edu.utez.calificacionesweb.repository.materia.MateriaRepository;
-import mx.edu.utez.calificacionesweb.repository.profesor.ProfesorRepository;
+import jakarta.validation.Valid;
+import mx.edu.utez.calificacionesweb.dto.materia.MateriaRequestDTO;
+import mx.edu.utez.calificacionesweb.dto.materia.MateriaResponseDTO;
+import mx.edu.utez.calificacionesweb.service.MateriaService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,85 +15,36 @@ import java.util.List;
 @CrossOrigin(origins = "*")
 public class MateriaController {
 
-    private final MateriaRepository materiaRepository;
-    private final CarreraRepository carreraRepository;
-    private final ProfesorRepository profesorRepository;
+    private final MateriaService materiaService;
 
-    public MateriaController(
-            MateriaRepository materiaRepository,
-            CarreraRepository carreraRepository,
-            ProfesorRepository profesorRepository) {
-        this.materiaRepository = materiaRepository;
-        this.carreraRepository = carreraRepository;
-        this.profesorRepository = profesorRepository;
+    public MateriaController(MateriaService materiaService) {
+        this.materiaService = materiaService;
     }
 
     @PostMapping
-    public ResponseEntity<Materia> crear(@RequestBody Materia materia) {
-        if (materia.getCarrera() == null || materia.getCarrera().getId() == null) {
-            throw new IllegalStateException("La carrera es obligatoria");
-        }
-
-        Carrera carrera = carreraRepository.findById(materia.getCarrera().getId())
-                .orElseThrow(() -> new EntityNotFoundException("La carrera no existe"));
-        materia.setCarrera(carrera);
-
-        if (materia.getProfesor() == null || materia.getProfesor().getId_profesor() == null) {
-            throw new IllegalStateException("El profesor es obligatorio");
-        }
-        Profesor profesor = profesorRepository.findById(materia.getProfesor().getId_profesor())
-                .orElseThrow(() -> new EntityNotFoundException("El profesor no existe"));
-        materia.setProfesor(profesor);
-
-        validarCuatrimestre(materia.getCuatrimestre(), carrera);
-
-        Materia creada = materiaRepository.save(materia);
-        return ResponseEntity.status(HttpStatus.CREATED).body(creada);
+    public ResponseEntity<MateriaResponseDTO> crear(@Valid @RequestBody MateriaRequestDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(materiaService.crear(dto));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Materia> actualizar(@PathVariable Long id, @RequestBody Materia datos) {
-        Materia materia = materiaRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("La materia no existe"));
-
-        validarCuatrimestre(datos.getCuatrimestre(), materia.getCarrera());
-
-        materia.setNombre(datos.getNombre());
-        materia.setCreditos(datos.getCreditos());
-        materia.setCuatrimestre(datos.getCuatrimestre());
-
-        if (datos.getProfesor() != null && datos.getProfesor().getId_profesor() != null) {
-            Profesor profesor = profesorRepository.findById(datos.getProfesor().getId_profesor())
-                    .orElseThrow(() -> new EntityNotFoundException("El profesor no existe"));
-            materia.setProfesor(profesor);
-        }
-
-        return ResponseEntity.ok(materiaRepository.save(materia));
-    }
-
-    private void validarCuatrimestre(int cuatrimestre, Carrera carrera) {
-        if (cuatrimestre < 1 || cuatrimestre > carrera.getNumCuatrimestres()) {
-            throw new IllegalStateException(
-                    "El cuatrimestre debe estar entre 1 y " + carrera.getNumCuatrimestres());
-        }
+    public ResponseEntity<MateriaResponseDTO> actualizar(
+            @PathVariable Long id,
+            @Valid @RequestBody MateriaRequestDTO dto) {
+        return ResponseEntity.ok(materiaService.actualizar(id, dto));
     }
 
     @GetMapping
-    public ResponseEntity<List<Materia>> listar() {
-        return ResponseEntity.ok(materiaRepository.findAll());
+    public ResponseEntity<List<MateriaResponseDTO>> listar() {
+        return ResponseEntity.ok(materiaService.listar());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Materia> obtenerPorId(@PathVariable Long id) {
-        Materia materia = materiaRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("La materia no existe"));
-        return ResponseEntity.ok(materia);
+    public ResponseEntity<MateriaResponseDTO> obtenerPorId(@PathVariable Long id) {
+        return ResponseEntity.ok(materiaService.obtenerPorId(id));
     }
 
     @GetMapping("/carrera/{carreraId}")
-    public ResponseEntity<List<Materia>> porCarrera(@PathVariable Long carreraId) {
-        Carrera carrera = carreraRepository.findById(carreraId)
-                .orElseThrow(() -> new EntityNotFoundException("La carrera no existe"));
-        return ResponseEntity.ok(materiaRepository.findByCarrera(carrera));
+    public ResponseEntity<List<MateriaResponseDTO>> porCarrera(@PathVariable Long carreraId) {
+        return ResponseEntity.ok(materiaService.listarPorCarrera(carreraId));
     }
 }
